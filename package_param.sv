@@ -46,6 +46,7 @@ counter = COUNTER_x = CLK_FPGA / BAUD_x
    `define EX_MEM_WIDTH 128
    `define MEM_WB_WIDTH 128
    `define VM_MASK      25
+   'define VM_MASK      26
    
    // Các trường dữ liệu đặc biệt của Vector
 //==================STRUCT=============================================================================================================
