@@ -16,14 +16,14 @@ module median_detected (
 	logic                   cout_sub;
 	logic [WIDTH_PIXEL-1:0] px_side_plus;
 	logic [WIDTH_PIXEL:0]   px_side_plus_ext;
-	logic [WIDTH_PIXEL:0]   px_center_sl_ext;
+  logic [WIDTH_PIXEL:0]   w_center_doubled;
 	logic [WIDTH_PIXEL:0]   px_deviation;
 	logic [WIDTH_PIXEL+1:0] px_deviation_ext;
-  logic [WIDTH_PIXEL+1:0] px_complement;
+  logic [WIDTH_PIXEL+1:0] w_magnitude;
 //=========================DEVIATION_FINDING==================================
   //---------2_SIDES_PX_PLUS---------------------------------------
   cla_nbit # (
-    .WIDTH_CLA(8)
+    .WIDTH_CLA(WIDTH_PIXEL)
   )side_plus (
     .a(compare_pixels[0]),
     .b(compare_pixels[2]), 
@@ -33,23 +33,21 @@ module median_detected (
   );
   assign px_side_plus_ext = {cout_plus, px_side_plus};
   //--------SHIFT_LEFT_CENTER_PX------------------------------------
-  sll_8bit px_center_sl (
-    .a_i (compare_pixels[1]),
-    .b_i (8'b1),
-    .sl_o(px_center_sl_ext)
-  );
+  assign w_center_doubled = {compare_pixels[1], 1'b0};
   //---------------PX_DEVIATION------------------------------------
   cla_nbit # (
-    .WIDTH_CLA(9)
+    .WIDTH_CLA(WIDTH_PIXEL + 1)
   )subtract_side_center (
     .a(px_side_plus_ext),
-    .b(~px_center_sl_ext), 
+    .b(~w_center_doubled),
     .cin(1'b1),
     .sum(px_deviation),
     .cout(cout_sub)
   );
-  assign px_deviation_ext = {cout_sub, px_deviation};
+  // Subtraction carry-out means no borrow, so invert it to recover the sign.
+  assign px_deviation_ext = {~cout_sub, px_deviation};
   //------------PX_ABSOLUTE-----------------------------------------
-  assign px_complement    = cout_sub         ? px_deviation_ext : (~px_deviation_ext + 1'b1);
-  assign px_deviation_abs = px_complement[9] ? 8'hFF            :   px_complement[7:0];
+  assign w_magnitude = px_deviation_ext[WIDTH_PIXEL+1] ? (~px_deviation_ext + 1'b1) : px_deviation_ext;
+  // The magnitude is at most 510 for 8-bit pixels, so bit 8 detects overflow.
+  assign px_deviation_abs = w_magnitude[WIDTH_PIXEL] ? '1 : w_magnitude[WIDTH_PIXEL-1:0];
 endmodule

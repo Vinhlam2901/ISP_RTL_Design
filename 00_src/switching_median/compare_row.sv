@@ -26,7 +26,8 @@ module compare_row (
   //------------MUXING_FOR_COMPARING--------------------------------------------------------------------
   always_comb begin : compare_row1
     min_r1_sel = {{ge_12 &  ~ge_20}, {ge_01 & ~ge_12}};
-    max_r1_sel = {{~ge_01 & ~ge_12},{~ge_01 & ge_12}};
+    // Select the third pixel only if it is at least the first and exceeds the second.
+    max_r1_sel = {ge_20 & ~ge_12, ~ge_01 & ge_12};
     case (min_r1_sel)
       2'b00:   o_min[0] = i_compare_pixels[0]; 
       2'b01:   o_min[0] = i_compare_pixels[1]; 
@@ -54,7 +55,7 @@ module compare_row (
   //------------MUXING_FOR_COMPARING--------------------------------------------------------------------
   always_comb begin : compare_row2
     min_r2_sel = {{ge_45 &  ~ge_53}, {ge_34 & ~ge_45}};
-    max_r2_sel = {{~ge_34 & ~ge_45},{~ge_34 & ge_45}};
+    max_r2_sel = {ge_53 & ~ge_45, ~ge_34 & ge_45};
     case (min_r2_sel)
       2'b00:   o_min[1] = i_compare_pixels[3]; 
       2'b01:   o_min[1] = i_compare_pixels[4]; 
@@ -82,7 +83,7 @@ module compare_row (
   //------------MUXING_FOR_COMPARING--------------------------------------------------------------------
   always_comb begin : compare_row3
     min_r3_sel = {{ge_78 &  ~ge_86}, {ge_67 & ~ge_78}};
-    max_r3_sel = {{~ge_67 & ~ge_78},{~ge_67 & ge_78}};
+    max_r3_sel = {ge_86 & ~ge_78, ~ge_67 & ge_78};
     case (min_r3_sel)
       2'b00:   o_min[2] = i_compare_pixels[6]; 
       2'b01:   o_min[2] = i_compare_pixels[7]; 

@@ -40,7 +40,7 @@ module bilateral_filter (
   logic [21:0]                 mac_num_out;
   logic [12:0]                 mac_den_out;
   //----------------pipeline--------------------------------
-  logic            [2:0]       valid_shift_reg; 
+  logic            [1:0]       valid_shift_reg;
   STAGE1_ABS                   stage1_reg, stage1_next;
   STAGE2_LUT                   stage2_reg, stage2_next;
 //==============INSTANTIATION WINDOW GENERATOR====================================================================
@@ -64,11 +64,13 @@ module bilateral_filter (
   cla_nbit # (.WIDTH_CLA(8)) diff_11_21 (.a(compute_pixels[4]),.b(~compute_pixels[7]), .cin(1'b1),.sum(diff_center_21),.cout(cout_diff[6]));
   cla_nbit # (.WIDTH_CLA(8)) diff_11_22 (.a(compute_pixels[4]),.b(~compute_pixels[8]), .cin(1'b1),.sum(diff_center_22),.cout(cout_diff[7]));
 //========================PIPELINE CONTROL========================================================================
+  // i_ready advances the window. The arithmetic stages advance every clock.
+  // A missing window inserts an invalid slot and does not stall older results.
   always_ff @(posedge i_clk or negedge ni_rst) begin : valid_tracking_register
     if (~ni_rst) begin
-      valid_shift_reg <= 3'b0;
-    end else if (i_ready) begin
-      valid_shift_reg <= {valid_shift_reg[2:0], compute_start}; 
+      valid_shift_reg <= '0;
+    end else begin
+      valid_shift_reg <= {valid_shift_reg[0], compute_start};
     end
   end
   //========================STAGE 1:ABS=======================================================
@@ -90,7 +92,7 @@ module bilateral_filter (
   always_ff @(posedge i_clk or negedge ni_rst) begin : stage1_register
     if(~ni_rst) begin
       stage1_reg <= '0;
-    end else if (compute_start & i_ready) begin
+    end else if (compute_start) begin
       stage1_reg <= stage1_next;
     end
   end
@@ -163,10 +165,11 @@ module bilateral_filter (
     .o_mac_den_out(mac_den_out)
   );
 //========================STAGE 3:DIVISION=======================================================
+  // Match the free-running MAC so every valid numerator reaches the divider.
   div_pipeline div_out (
     .i_clk   (i_clk),
     .ni_rst  (ni_rst),
-    .i_ready (i_ready),
+    .i_ready (1'b1),
     .i_valid (mac_valid_o),
     .i_rem   (mac_num_out[21:8]), 
     .i_quoti (mac_num_out[7:0]), 

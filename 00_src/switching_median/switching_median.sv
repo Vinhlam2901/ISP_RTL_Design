@@ -52,20 +52,23 @@ module switching_median (
     compare_pixels[6] = window_20; compare_pixels[7] = window_21; compare_pixels[8] = window_22;
   end
 //==============MEDIAN_CALCULATED==================================================================
+  // The median pipeline advances even when the window waits for a new pixel.
   median_cal median_finding (
     .i_clk         (i_clk),
     .ni_rst        (ni_rst),
-    .i_ready       (i_ready),
+    .i_ready       (1'b1),
     .i_valid       (compare_start),
     .o_compare_pixels(compare_pixels),
     .o_valid       (),
     .o_median      (median_o)
   );
 //========================PIPELINE CONTROL========================================================================
+  // compare_start already qualifies the window with i_ready.
+  // A pause inserts an invalid slot while previously accepted windows drain.
   always_ff @(posedge i_clk) begin : valid_tracking_register
     if (~ni_rst) begin
       valid_shift_reg <= 3'b0;
-    end else if (i_ready) begin
+    end else begin
       valid_shift_reg <= {valid_shift_reg[1:0], compare_start}; 
     end
   end
@@ -98,7 +101,7 @@ module switching_median (
   always_ff @(posedge i_clk) begin : stage1_register
     if(~ni_rst) begin
       stage1_reg <= '0;
-    end else if (compare_start & i_ready) begin
+    end else if (compare_start) begin
       stage1_reg <= stage1_next;
     end
   end
@@ -128,7 +131,7 @@ module switching_median (
   always_ff @(posedge i_clk) begin : stage2_register
     if(~ni_rst) begin
       stage2_reg <= '0;
-    end else if (valid_shift_reg[0] & i_ready) begin
+    end else if (valid_shift_reg[0]) begin
       stage2_reg <= stage2_next;
     end
   end
@@ -146,7 +149,7 @@ module switching_median (
   always_ff @(posedge i_clk) begin : stage3_register
     if(~ni_rst) begin
       stage3_reg <= '0;
-    end else if (valid_shift_reg[1] & i_ready) begin
+    end else if (valid_shift_reg[1]) begin
       stage3_reg <= stage3_next;
     end
   end

@@ -18,12 +18,16 @@ module line_buffer (
 //========================== INSTANTIATION ====================================
   logic                   rd_en1, rd_en2;
   logic                   wr_en2;
+  logic                   w_lb2_write;
   logic [WIDTH_PIXEL-1:0] pixel_out1, pixel_out2;
   logic [ADDR_WIDTH-1:0]  cnt_cell; 
   logic [WIDTH_PIXEL-1:0] o_p00, o_p01, o_p02;  // row 0
   logic [WIDTH_PIXEL-1:0] o_p10, o_p11, o_p12;  // row 1
   logic [WIDTH_PIXEL-1:0] o_p20, o_p21, o_p22;  // row 2
 //========================== FIFO BỘ ĐỆM DÒNG =================================
+  // Keep the pending pixel during a pause and write it when the stream advances.
+  assign w_lb2_write = wr_en2 & i_ready;
+
   fifo line_buffer1 (
     .i_clk  (i_clk),
     .ni_rst (ni_rst),
@@ -35,7 +39,7 @@ module line_buffer (
   fifo line_buffer2 (
     .i_clk  (i_clk),
     .ni_rst (ni_rst),
-    .i_wren (wr_en2),           // the lb1 can be read in T period but actually the data pushed in T+1 period so we need delay 1 clk 
+    .i_wren (w_lb2_write),
     .i_rden (i_rd_en2),
     .wr_data(pixel_out1),
     .rd_data(pixel_out2)
