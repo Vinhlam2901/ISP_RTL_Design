@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DE10-Standard • Hướng dẫn Quartus trên Windows</title>
+<style>
+body{margin:auto;padding:2em;max-width:850px;font:16px/1.55 "Segoe UI",sans-serif;color:#192e42}
+h1,h2{line-height:1.2;color:#11466e}h2{margin-top:1.6em;border-top:2px solid #0d847a;padding-top:.6em}
+a{color:#075d91}pre,aside{padding:1em;background:#eff6fa;white-space:pre-wrap;overflow-wrap:anywhere}
+aside{border-left:4px solid #0d847a}code,pre{font: .93em/1.55 Consolas,monospace}table{border-collapse:collapse;width:100%}
+td,th{padding:.4em .65em;text-align:left;border-bottom:1px solid #cbd8e0}th{background:#e0f0ee}li{margin:.4em 0}
+@media print{body{font-size:10pt;padding:0}h2,h3{break-after:avoid}table,pre,aside,li{break-inside:avoid}}
+</style>
+<body>
+<b>ISP RTL DESIGN &nbsp; / &nbsp; DE10-STANDARD · CYCLONE V</b>
+<h1>Nạp FPGA và kiểm tra ảnh trên Windows</h1>
+<p>Thực hiện với bản Booth trước, sau đó lặp lại với bản DSP. Dùng USB-Blaster II để nạp FPGA qua JTAG và dùng CH343P để truyền ảnh qua UART. Gói này chứa mã nguồn và project. Quartus sẽ tạo file <code>.sof</code> khi biên dịch thành công.</p>
+<aside><b>Trước khi bắt đầu</b><br>Giải nén toàn bộ ZIP vào <code>D:\</code> để có <code>D:\ISP\</code>. Nếu dùng thư mục khác, thay đường dẫn tương ứng trong các lệnh. Giữ nguyên vị trí tương đối của <code>00_src</code>, <code>quartus</code> và <code>02_sim</code>.</aside>
+<h2>1. Chuẩn bị phần mềm</h2>
+<ul>
+<li>Cài Quartus Prime Lite hoặc Standard có <b>Cyclone V Device Support</b>. Ví dụ <a href="https://www.altera.com/downloads/fpga-development-tools/quartus-prime-lite-edition-design-software-version-21-1-windows">Quartus Prime Lite 21.1 cho Windows</a>.</li>
+<li>Cài driver USB-Blaster II, Python 3 và driver CH343P nếu Windows chưa nhận cổng COM. Xem <a href="https://github.com/makereduvn/MKE-P01-USB-UART-CH343P-CONVERTER">hướng dẫn của MakerEdu</a>.</li>
+<li>Mở PowerShell và cài thư viện Python.</li>
+</ul>
+<pre>py -m pip install pyserial numpy opencv-python</pre>
+<h2>2. Mở project và kiểm tra cấu hình</h2>
+<p>Chọn <b>File → Open Project</b> và mở một trong hai file dưới đây. Hai bản dùng chung RTL và cùng cấu hình lọc.</p>
+<table><tr><th>Project trong D:\ISP\quartus</th><th>PARA_USE_DSP</th></tr>
+<tr><td><code>denoise_booth\denoise_booth.qpf</code></td><td>0 · Booth</td></tr>
+<tr><td><code>denoise_dsp\denoise_dsp.qpf</code></td><td>1 · DSP inference</td></tr></table>
+<ol>
+<li>Trong <b>Assignments → Device</b>, kiểm tra dòng Cyclone V và mã <code>5CSXFC6D6F31C6</code>. Hướng dẫn áp dụng cho DE10-Standard.</li>
+<li>Trong <b>Assignments → Settings → General</b>, kiểm tra Top-level entity là <code>de10_standard_denoise_top</code>. Project đã khai báo các file RTL.</li>
+<li>Chọn <b>Processing → Start → Start Analysis &amp; Synthesis</b>. Trong Project Navigator, kiểm tra các khối UART, controller, RAM IN, RAM OUT và denoise. Quartus có thể gộp một số khối khi tối ưu.</li>
+<li>Mở <b>Assignments → Pin Planner</b>. Đối chiếu bảng dưới đây với <a href="https://www.mouser.com/datasheet/3/996/1/DE10-Standard_User_manual.pdf">tài liệu DE10-Standard</a>. Cả năm tín hiệu dùng 3.3-V LVTTL.</li>
+</ol>
+<table><tr><th>Tín hiệu</th><th>Chân FPGA</th><th>Chức năng</th></tr>
+<tr><td>CLOCK_50</td><td>PIN_AF14</td><td>Clock 50 MHz</td></tr>
+<tr><td>KEY0</td><td>PIN_AJ4</td><td>Reset khi nhấn</td></tr>
+<tr><td>UART_RXD</td><td>PIN_W15</td><td>GPIO[0] nhận từ CH343P</td></tr>
+<tr><td>UART_TXD</td><td>PIN_AK2</td><td>GPIO[1] gửi đến CH343P</td></tr>
+<tr><td>LEDR0</td><td>PIN_AA24</td><td>Sáng khi xử lý xong ảnh</td></tr></table>
+<h2>3. Biên dịch và đọc báo cáo</h2>
+<p>File <code>quartus\denoise.sdc</code> khai báo clock 50 MHz với chu kỳ 20 ns. Bộ lấy mẫu UART dùng tín hiệu enable trong cùng miền clock. Chọn <b>Processing → Start Compilation</b> hoặc nhấn <b>Ctrl + L</b>.</p>
+<ul>
+<li>Kiểm tra lỗi và cảnh báo trong Analysis &amp; Synthesis, Fitter, Assembler và Timing Analyzer.</li>
+<li>Trong <b>Compilation Report → Fitter → Resource Section → Resource Usage Summary</b>, ghi lại ALM, register, số bit bộ nhớ, M10K, DSP và số chân. Hai RAM ảnh cần tổng cộng 1.048.576 bit, chưa tính line buffer và FIFO. Kiểm tra ánh xạ RAM và số DSP thực tế.</li>
+<li>Trong <b>Timing Analyzer</b>, xem Fmax Summary, Setup Summary, Hold Summary và Unconstrained Paths. Mục tiêu là Fmax ít nhất 50 MHz, setup slack và hold slack không âm ở các góc vận hành cần kiểm tra. Rà soát các đường chưa ràng buộc, đặc biệt RXD và reset.</li>
+</ul>
+<p>Sau khi biên dịch thành công, chọn đúng file của bản cần thử.</p>
+<pre>D:\ISP\quartus\denoise_booth\output_files\denoise_booth.sof
+D:\ISP\quartus\denoise_dsp\output_files\denoise_dsp.sof</pre>
+<h2>4. Nạp qua USB-Blaster II</h2>
+<ol>
+<li>Cấp nguồn riêng cho kit, bật nguồn và kết nối cổng USB-Blaster II với laptop. Kiểm tra driver trong <b>Device Manager</b>. Nếu chưa nhận, chọn Update driver → Browse my computer for drivers và trỏ đến thư mục driver tương ứng, ví dụ <code>C:\intelFPGA_lite\21.1\quartus\drivers\usb-blaster-ii</code>.</li>
+<li>Mở <b>Tools → Programmer → Hardware Setup</b>. Chọn USB-Blaster II của kit, thường có tên <code>DE-SoC [USB-1]</code>. Chọn chế độ <b>JTAG</b>.</li>
+<li>Nhấn <b>Auto Detect</b>, chọn <code>5CSXFC6D6</code>. Chuỗi JTAG có cả FPGA và SOCVHPS.</li>
+<li>Nhấn chuột phải vào FPGA → <b>Change File</b> → chọn file Booth <code>.sof</code>. Chỉ đánh dấu <b>Program/Configure</b> cho FPGA, để trống SOCVHPS.</li>
+<li>Nhấn <b>Start</b> và đợi <b>100% (Successful)</b>. Cấu hình qua JTAG mất khi tắt nguồn. Nếu đã tắt kit để đấu dây, hãy nạp lại sau khi bật nguồn.</li>
+</ol>
+<h2>5. Nối CH343P với DE10-Standard</h2>
+<aside><b>Đặt jumper VIO ở 3,3 V.</b> Ngắt nguồn hai bên trước khi đấu dây. Kit dùng nguồn riêng. Để trống chân 5V, 3V3, AR, ER và IO0 của CH343P.</aside>
+<table><tr><th>MKE-P01 CH343P</th><th>DE10-Standard</th></tr>
+<tr><td>TXD</td><td>GPIO[0] · UART_RXD · W15</td></tr>
+<tr><td>RXD</td><td>GPIO[1] · UART_TXD · AK2</td></tr>
+<tr><td>GND</td><td>GND</td></tr></table>
+<p>Kết nối CH343P qua USB Type-C. Kiểm tra tên cổng trong Device Manager → Ports (COM &amp; LPT) hoặc bằng lệnh sau. Thay <code>COM5</code> bằng cổng thực tế. Đóng các phần mềm khác đang giữ cổng.</p>
+<pre>py -m serial.tools.list_ports</pre>
+<h2>6. Gửi và nhận ảnh bằng PowerShell</h2>
+<p>Nhấn và thả KEY0. Script chờ 150 ms trước khi gửi. UART dùng 2 Mbaud, 8N1. Chạy một lệnh gửi cho mỗi ảnh. Script tự gọi <code>uart_receive.py</code> trên cùng kết nối, chờ hai ACK và nhận đủ số byte trước khi lưu.</p>
+<pre>Set-Location D:\ISP\02_sim\python_sim
+py uart_send.py mixed_noise_image.png --port COM5 --size 16 --reference test.jpg --show</pre>
+<p>Kỳ vọng có hai ACK, LEDR0 sáng khi lọc xong và kết quả khớp golden 0/256 pixel sai. Nhấn phím trong cửa sổ ảnh để đóng. Tiếp theo, thử dữ liệu 256×256 đã dùng trong mô phỏng.</p>
+<pre>py uart_send.py image_in.hex --port COM5 --size 256 --reference test.jpg --out results_booth --show</pre>
+<p>Mỗi lượt tạo một thư mục có dấu thời gian chứa <code>sent.png</code>, <code>received.png</code> và <code>metrics.csv</code> nếu có ảnh sạch. Với đúng mẫu đã đóng gói, kết quả mô phỏng tham chiếu có 0/65.536 pixel sai, MSE 51,7150, PSNR 30,995 dB và SSIM 0,713246. Đây là mốc đối chiếu, chưa phải số đo trên kit.</p>
+<h2>7. Đối chiếu bản DSP</h2>
+<p>Mở project <code>denoise_dsp.qpf</code>, lặp lại bước 2–4 với file DSP, nhấn và thả KEY0 rồi gửi lại cùng ảnh.</p>
+<pre>py uart_send.py image_in.hex --port COM5 --size 256 --reference test.jpg --out results_dsp --show</pre>
+<p>So sánh số pixel sai, ảnh đầu ra và các chỉ số chất lượng. Ghi ALM, register, M10K, DSP, Fmax, setup và hold slack cho từng bản ở cùng điều kiện. Xác nhận tài nguyên DSP trong Fitter vì phép nhân với hằng số có thể được tối ưu thành phép dịch.</p>
+<h2>8. Khi gặp lỗi</h2>
+<ul>
+<li><b>Không thấy chip</b> — kiểm tra nguồn, cáp USB-Blaster II, driver và Hardware Setup.</li>
+<li><b>Không thấy COM</b> — kiểm tra cáp USB-C có truyền dữ liệu, driver CH343P và Device Manager.</li>
+<li><b>Timeout hoặc ERROR</b> — kiểm tra đúng file SOF, VIO 3,3 V, GND và TXD/RXD nối chéo. Reset KEY0 rồi thử lại ảnh 16×16.</li>
+<li><b>Sai pixel</b> — kiểm tra đúng ảnh, threshold 50, sigma 15 và kích thước. Lưu lại các file của lần thử lỗi trước khi đối chiếu.</li>
+</ul>
+</body></html>
